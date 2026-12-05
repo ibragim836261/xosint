@@ -1,0 +1,109 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: openscope
+      POSTGRES_USER: openscope
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openscope_dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openscope -d openscope"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://openscope:${POSTGRES_PASSWORD:-openscope_dev}@db:5432/openscope
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  worker:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://openscope:${POSTGRES_PASSWORD:-openscope_dev}@db:5432/openscope
+      REDIS_URL: redis://redis:6379/0
+    command: ["rq", "worker", "openscope", "--url", "redis://redis:6379/0"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://openscope:${POSTGRES_PASSWORD:-openscope_dev}@db:5432/openscope
+      REDIS_URL: redis://redis:6379/0
+      API_BASE_URL: http://api:8000
+    command: ["python", "-m", "app.bot"]
+    depends_on:
+      api: { condition: service_started }
+    profiles: ["telegram"]
+    restart: unless-stopped
+
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: openscope
+      POSTGRES_USER: openscope
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openscope_dev}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_KEEP_WEEKS: "4"
+      BACKUP_KEEP_MONTHS: "6"
+      HEALTHCHECK_PORT: "8080"
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    profiles: ["backup"]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_started }
+    profiles: ["production"]
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+

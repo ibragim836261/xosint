@@ -1,0 +1,29 @@
+Metadata-Version: 2.4
+Name: openscope-osint
+Version: 0.1.0
+Summary: Privacy-conscious public-source intelligence platform
+Requires-Python: >=3.12
+Requires-Dist: fastapi<1,>=0.115
+Requires-Dist: uvicorn[standard]<1,>=0.30
+Requires-Dist: sqlalchemy<3,>=2.0
+Requires-Dist: psycopg[binary]<4,>=3.2
+Requires-Dist: pydantic-settings<3,>=2.6
+Requires-Dist: email-validator<3,>=2.2
+Requires-Dist: httpx<1,>=0.27
+Requires-Dist: dnspython<3,>=2.7
+Requires-Dist: redis<7,>=5
+Requires-Dist: rq<3,>=2.1
+Requires-Dist: PyJWT<3,>=2.10
+Requires-Dist: pwdlib[argon2]<1,>=0.2
+Requires-Dist: cryptography<47,>=44
+Requires-Dist: reportlab<5,>=4.2
+Requires-Dist: python-multipart<1,>=0.0.20
+Requires-Dist: playwright<2,>=1.50
+Requires-Dist: pytineye<4,>=3
+Requires-Dist: python-telegram-bot<23,>=21.10
+Requires-Dist: authlib<2,>=1.4
+Provides-Extra: dev
+Requires-Dist: pytest<9,>=8.3; extra == "dev"
+Requires-Dist: pytest-asyncio<1,>=0.25; extra == "dev"
+Requires-Dist: ruff<1,>=0.9; extra == "dev"
+Requires-Dist: mypy<2,>=1.14; extra == "dev"
